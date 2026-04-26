@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #1a2744;
+  --color-navy-light: #253563;
+  --color-navy-lighter: #e8ecf4;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  background: #f5f6fa;
+  color: #1a2744;
+}
+
+#root {
+  width: 100%;
+  max-width: 100%;
+}
