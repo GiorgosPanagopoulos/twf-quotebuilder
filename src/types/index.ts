@@ -47,4 +47,6 @@ export interface RecipientInfo {
   date: string;
   deliveryDeadline: string;
   assignmentDeadline: string;
+  /** Person signing the quote for TWF. */
+  signer: string;
 }

@@ -37,4 +37,10 @@ export const TERMS = {
 };
 
 export const CLOSING = "Παραμένουμε στην διάθεσή σας για οποιαδήποτε διευκρίνιση.";
-export const SIGNATURE = ["Για την The Writing Fields", "Γεωργαντοπούλου Δέσποινα"];
+export const SIGNATURE_HEADER = "Για την The Writing Fields";
+export const DEFAULT_SIGNER = "Γεωργαντοπούλου Δέσποινα";
+
+/** Signature block: fixed header, then the person issuing the quote (falls back to the original). */
+export function signatureLines(signer: string | undefined): string[] {
+  return [SIGNATURE_HEADER, signer?.trim() || DEFAULT_SIGNER];
+}

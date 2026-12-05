@@ -2,7 +2,7 @@ import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ExtraCharge, MatchedProduct, RecipientInfo } from '../types';
 import twfLogo from '../assets/twf-logo.png';
 import flexbookLogo from '../assets/flexbook-logo.png';
-import { CLOSING, INTRO, PAYMENT, SIGNATURE, TERMS, deliverySection } from '../utils/twfStaticText';
+import { CLOSING, INTRO, PAYMENT, TERMS, deliverySection, signatureLines } from '../utils/twfStaticText';
 import { formatDate } from '../utils/formatDate';
 import { pdfPrice, pdfQuantity } from '../utils/pdfGenerator';
 import { Butterfly } from './Butterfly';
@@ -222,8 +222,8 @@ function A4Page({ products, recipient, extraCharges }: PreviewData) {
 
       <p className="mt-5 mb-0">{CLOSING}</p>
       <div className="mt-6 text-right text-[13.3px]">
-        <div className="font-bold">{SIGNATURE[0]}</div>
-        <div>{SIGNATURE[1]}</div>
+        <div className="font-bold">{signatureLines(recipient.signer)[0]}</div>
+        <div>{signatureLines(recipient.signer)[1]}</div>
       </div>
 
       <div className="mt-8 border-t border-[#b4b4b4] pt-1.5 text-center text-[10px] text-[#6b7280]">

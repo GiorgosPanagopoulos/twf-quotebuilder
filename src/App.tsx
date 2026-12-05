@@ -15,6 +15,7 @@ import { parseExcel } from './utils/excelParser';
 import { matchProductsWithImages } from './utils/imageMatcher';
 import { generatePDF } from './utils/pdfGenerator';
 import { formatDate } from './utils/formatDate';
+import { DEFAULT_SIGNER } from './utils/twfStaticText';
 import { cleanValue, hasValue } from './utils/validation';
 import type { ExtraCharge, MatchedProduct, ProductRow, ProductSelection, RecipientInfo } from './types';
 import './index.css';
@@ -24,6 +25,15 @@ function todayISO() {
 }
 
 const QUOTE_COUNTER_KEY = 'twf_quote_counter';
+const SIGNER_KEY = 'twf_signer';
+
+function loadSigner() {
+  try {
+    return localStorage.getItem(SIGNER_KEY) ?? DEFAULT_SIGNER;
+  } catch {
+    return DEFAULT_SIGNER;
+  }
+}
 
 function lastQuoteNumber() {
   const n = parseInt(localStorage.getItem(QUOTE_COUNTER_KEY) || '0', 10);
@@ -105,7 +115,17 @@ export default function App() {
     date: todayISO(),
     deliveryDeadline: '',
     assignmentDeadline: '',
+    signer: loadSigner(),
   }));
+
+  // Remember the signer per browser, so each employee sets their name once.
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIGNER_KEY, recipient.signer);
+    } catch {
+      // storage blocked: keep it for this session only
+    }
+  }, [recipient.signer]);
 
   const toggle = (id: SectionId) => setOpen((o) => ({ ...o, [id]: !o[id] }));
 

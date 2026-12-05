@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { CellHookData } from 'jspdf-autotable';
 import type { ExtraCharge, MatchedProduct, RecipientInfo } from '../types';
-import { CLOSING, INTRO, PAYMENT, SIGNATURE, TERMS, deliverySection } from './twfStaticText';
+import { CLOSING, INTRO, PAYMENT, TERMS, deliverySection, signatureLines } from './twfStaticText';
 import { formatDate } from './formatDate';
 import twfLogoUrl from '../assets/twf-logo.png';
 import notoSansRegularUrl from '../assets/fonts/NotoSans-Regular.ttf?url';
@@ -585,11 +585,12 @@ export function buildQuotePDF(
   y += FLOW_GAP + 2;
 
   // ── Κλείσιμο & υπογραφή ────────────────────────────────────────────────────
-  ensureSpace(FLOW_LH + 8 + 6 * SIGNATURE.length);
+  const signature = signatureLines(recipient.signer);
+  ensureSpace(FLOW_LH + 8 + 6 * signature.length);
   para(plain(CLOSING));
   y += 8;
   doc.setFontSize(10);
-  SIGNATURE.forEach((line, i) => {
+  signature.forEach((line, i) => {
     doc.setFont(FONT, i === 0 ? 'bold' : 'normal');
     doc.text(line, PAGE_W - MARGIN_R, y, { align: 'right' });
     y += 6;
