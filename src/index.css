@@ -103,3 +103,82 @@ body {
     outline-color: var(--color-danger);
   }
 }
+
+/* ── Demo entry screen ───────────────────────────────────────────────────── */
+.gate-bg {
+  background: radial-gradient(ellipse at top, #121a33 0%, var(--color-bg) 60%);
+}
+
+.gate-glow {
+  position: absolute;
+  width: 34rem;
+  height: 34rem;
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.35;
+  pointer-events: none;
+}
+.gate-glow-a {
+  top: -12rem;
+  left: -10rem;
+  background: #7c6cff;
+  animation: gate-drift 18s ease-in-out infinite alternate;
+}
+.gate-glow-b {
+  bottom: -14rem;
+  right: -10rem;
+  background: #38d6e8;
+  opacity: 0.22;
+  animation: gate-drift 22s ease-in-out infinite alternate-reverse;
+}
+
+.gate-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+}
+
+.gate-butterfly::before {
+  content: '';
+  position: absolute;
+  inset: -18px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgb(124 108 255 / 0.35), transparent 70%);
+  filter: blur(6px);
+}
+
+@keyframes gate-drift {
+  to {
+    transform: translate(6rem, 4rem) scale(1.1);
+  }
+}
+@keyframes gate-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+@keyframes gate-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+.gate-enter {
+  animation: gate-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.gate-leave {
+  animation: gate-out 0.28s ease-in both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gate-glow,
+  .gate-enter,
+  .gate-leave {
+    animation: none;
+  }
+}
