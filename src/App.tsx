@@ -6,6 +6,7 @@ import { RecipientForm } from './components/RecipientForm';
 import { ExtraChargesForm } from './components/ExtraChargesForm';
 import { MatchSummary } from './components/MatchSummary';
 import { PreviewPanel } from './components/PreviewPanel';
+import { Butterfly } from './components/Butterfly';
 import { parseExcel } from './utils/excelParser';
 import { matchProductsWithImages } from './utils/imageMatcher';
 import { generatePDF } from './utils/pdfGenerator';
@@ -168,9 +169,12 @@ export default function App() {
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <img src={twfLogo} alt="The Writing Fields" className="h-10 w-auto" />
-            <p className="text-[#1a2744] text-xs font-medium tracking-wide m-0 border-l border-[#1a2744]/20 pl-4">
-              QuoteBuilder - Πρόταση Συνεργασίας
-            </p>
+            <div className="flex items-center gap-2 border-l border-[#1a2744]/20 pl-4">
+              <Butterfly size={30} />
+              <p className="text-[#1a2744] text-xs font-medium tracking-wide m-0">
+                QuoteBuilder - Πρόταση Συνεργασίας
+              </p>
+            </div>
           </div>
           <img src={flexbookLogo} alt="Flexbook" className="h-10 w-auto" />
         </div>
@@ -234,15 +238,25 @@ export default function App() {
         </section>
 
         {/* Step 4: Preview */}
-        {hasSelection && (
-          <section>
-            <div className="flex items-center gap-2 mb-3">
-              <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#1a2744] text-white text-xs font-bold shrink-0">4</span>
-              <h2 className="text-[#1a2744] font-bold text-lg m-0">Προεπισκόπηση</h2>
-            </div>
+        <section>
+          <div className="flex items-center gap-2 mb-3">
+            <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#1a2744] text-white text-xs font-bold shrink-0">4</span>
+            <h2 className="text-[#1a2744] font-bold text-lg m-0">Προεπισκόπηση</h2>
+          </div>
+          {hasSelection ? (
             <PreviewPanel products={selectedProducts} recipient={recipient} />
-          </section>
-        )}
+          ) : (
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-10 flex flex-col items-center gap-4 text-center">
+              <Butterfly size={110} />
+              <p className="text-[#1a2744] font-semibold m-0">Δεν έχουν επιλεγεί προϊόντα</p>
+              <p className="text-gray-400 text-sm m-0">
+                {products.length > 0
+                  ? 'Τσεκάρετε προϊόντα στον πίνακα αντιστοίχισης για να εμφανιστεί η προεπισκόπηση.'
+                  : 'Φορτώστε εικόνες και Excel για να ξεκινήσετε.'}
+              </p>
+            </div>
+          )}
+        </section>
 
         {/* Export */}
         <div className="flex items-center justify-end gap-4 pb-8">

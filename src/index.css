@@ -17,3 +17,25 @@ body {
   width: 100%;
   max-width: 100%;
 }
+
+/* TWF butterfly wing flap */
+@keyframes twf-flap {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.22);
+  }
+}
+
+.twf-butterfly {
+  transform-origin: center;
+  animation: twf-flap 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .twf-butterfly {
+    animation: none;
+  }
+}
