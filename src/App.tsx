@@ -23,10 +23,24 @@ function todayISO() {
   return new Date().toISOString().split('T')[0];
 }
 
-function nextQuoteNumber() {
-  const n = parseInt(localStorage.getItem('twf_quote_counter') || '0', 10) + 1;
-  localStorage.setItem('twf_quote_counter', String(n));
-  return String(n).padStart(4, '0');
+const QUOTE_COUNTER_KEY = 'twf_quote_counter';
+
+function lastQuoteNumber() {
+  const n = parseInt(localStorage.getItem(QUOTE_COUNTER_KEY) || '0', 10);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Next free number, without reserving it (page loads no longer burn numbers). */
+function peekQuoteNumber() {
+  return String(lastQuoteNumber() + 1).padStart(4, '0');
+}
+
+/** Called after a successful export: records the used number for the next session. */
+function commitQuoteNumber(used: string) {
+  const n = parseInt(used, 10);
+  if (/^\d+$/.test(used.trim()) && n > lastQuoteNumber()) {
+    localStorage.setItem(QUOTE_COUNTER_KEY, String(n));
+  }
 }
 
 const EXTRA_CHARGES_KEY = 'twf_extra_charges';
@@ -84,11 +98,10 @@ export default function App() {
 
   const excelRowsRef = useRef<ProductRow[]>([]);
 
-  // Lazy initialiser: the quote counter is bumped once, not on every render.
   const [recipient, setRecipient] = useState<RecipientInfo>(() => ({
     company: '',
     contact: '',
-    quoteNumber: nextQuoteNumber(),
+    quoteNumber: peekQuoteNumber(),
     date: todayISO(),
     deliveryDeadline: '',
     assignmentDeadline: '',
@@ -239,6 +252,8 @@ export default function App() {
     try {
       await generatePDF(selectedProducts, recipient, extraCharges);
       ok = true;
+      // Keep the number on screen so a corrected re-export reuses it.
+      commitQuoteNumber(recipient.quoteNumber);
     } catch (e) {
       setError((e as Error).message);
       toastRef.current?.show('Η εξαγωγή απέτυχε.', 'error');
@@ -260,7 +275,7 @@ export default function App() {
       : 'Δεν έχουν φορτωθεί αρχεία';
 
   return (
-    <div className="flex min-h-screen min-w-0 flex-col min-[1100px]:h-screen">
+    <div className="gate-bg flex min-h-screen min-w-0 flex-col min-[1100px]:h-screen">
       <AppHeader
         quoteNumber={recipient.quoteNumber}
         onQuoteNumberChange={(v) => setRecipient((r) => ({ ...r, quoteNumber: v }))}

@@ -270,6 +270,10 @@ const labelValue = (label: string, value: string, boldLabelText = false): Run[] 
   { text: value.trim() || '—' },
 ];
 
+/** Optional spec lines are left out entirely when the Excel cell is empty. */
+const optionalLabelValue = (label: string, value: string | undefined): Run[][] =>
+  value?.trim() ? [labelValue(label, value)] : [];
+
 // ── Number format (matches the TWF reference: "200 τεμ." / "5.30 €/τεμ") ────────
 // Values arrive as raw numbers in string form ("1500", "5.3"). Quantity prints as
 // plain digits (no thousands separator), price with a dot and 2 decimals.
@@ -312,11 +316,11 @@ function productContent(p: MatchedProduct): ProductContent {
     descBullets: [
       labelValue('Βιβλιοδεσία', r.binding),
       labelValue('Σειρά', `${r.series} ${r.description}`),
-      labelValue('Λάστιχο', r.elastic),
-      labelValue('Σελιδοδείκτης', r.bookmark),
+      ...optionalLabelValue('Λάστιχο', r.elastic),
+      ...optionalLabelValue('Σελιδοδείκτης', r.bookmark),
     ],
     coverBullets: [
-      labelValue('Είδος εκτύπωσης εξωφύλλου', r.coverPrintType),
+      ...optionalLabelValue('Είδος εκτύπωσης εξωφύλλου', r.coverPrintType),
       plain('Δημιουργικό εξωφύλλου από: Πελάτη'),
       plain('Εκτύπωση εξωφύλλου από: TWF'),
       plain('Παράδοση εικαστικού εξωφύλλου από: Ηλεκτρον. Αρχείο (PDF,ADOBE ILLUST. ή INDESIGN CS2)'),

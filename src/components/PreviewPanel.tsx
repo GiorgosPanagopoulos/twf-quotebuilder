@@ -23,16 +23,17 @@ function productBlocks(p: MatchedProduct) {
   const interior = r.interiorType.trim();
   const tech = r.technicalSpecs.trim();
   const v = (s: string | undefined) => (s ?? '').trim() || '—';
+  const opt = (label: string, s: string | undefined) => ((s ?? '').trim() ? [`${label}: ${s!.trim()}`] : []);
   return {
     descRest: `${interior ? ' ' + interior : ''}, FSC Mix Credit TUEV-COC-001920${tech ? ' ' + tech : ''}`,
     descBullets: [
       `Βιβλιοδεσία: ${v(r.binding)}`,
       `Σειρά: ${v(`${r.series} ${r.description}`)}`,
-      `Λάστιχο: ${v(r.elastic)}`,
-      `Σελιδοδείκτης: ${v(r.bookmark)}`,
+      ...opt('Λάστιχο', r.elastic),
+      ...opt('Σελιδοδείκτης', r.bookmark),
     ],
     coverBullets: [
-      `Είδος εκτύπωσης εξωφύλλου: ${v(r.coverPrintType)}`,
+      ...opt('Είδος εκτύπωσης εξωφύλλου', r.coverPrintType),
       'Δημιουργικό εξωφύλλου από: Πελάτη',
       'Εκτύπωση εξωφύλλου από: TWF',
       'Παράδοση εικαστικού εξωφύλλου από: Ηλεκτρον. Αρχείο (PDF,ADOBE ILLUST. ή INDESIGN CS2)',
@@ -258,8 +259,11 @@ export const PreviewPanel = memo(function PreviewPanel({ data, loaded }: { data:
 
   if (!hasProducts) {
     return (
-      <div className="flex flex-col items-center gap-4 rounded-card border border-border bg-surface px-8 py-16 text-center">
-        <Butterfly size={110} />
+      <div className="relative flex flex-col items-center gap-4 overflow-hidden rounded-card border border-border bg-surface px-8 py-16 text-center">
+        <div aria-hidden="true" className="gate-grid" />
+        <div className="gate-butterfly relative grid place-items-center">
+          <Butterfly size={110} />
+        </div>
         <p className="m-0 font-semibold text-text">Δεν έχουν επιλεγεί προϊόντα</p>
         <p className="m-0 text-sm text-text-muted">
           {loaded
