@@ -4,6 +4,7 @@ import twfLogo from '../assets/twf-logo.png';
 import flexbookLogo from '../assets/flexbook-logo.png';
 import { CLOSING, INTRO, PAYMENT, SIGNATURE, TERMS, deliverySection } from '../utils/twfStaticText';
 import { formatDate } from '../utils/formatDate';
+import { pdfPrice, pdfQuantity } from '../utils/pdfGenerator';
 import { Butterfly } from './Butterfly';
 
 export interface PreviewData {
@@ -38,8 +39,8 @@ function productBlocks(p: MatchedProduct) {
       'Κλισέ πελάτη: Με εταιρικό λογότυπο',
     ],
     coverBold: `Δυνατότητα εκτύπωσης εξωφύλλου: ${v(r.coverPrintCapability)}`,
-    qty: `${r.quantity || '—'} τεμ.`,
-    price: r.price ? `${r.price} €/τεμ` : '—',
+    qty: `${pdfQuantity(r.quantity) || '—'} τεμ.`,
+    price: r.price ? `${pdfPrice(r.price)} €/τεμ` : '—',
     images: [p.imageDataUrl, p.insideImageDataUrl].filter((u): u is string => !!u),
   };
 }

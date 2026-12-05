@@ -10,7 +10,7 @@ import { PreviewPanel, type PreviewData } from './components/PreviewPanel';
 import { Toast, type ToastHandle } from './components/Toast';
 import { FlightLayer, type FlightHandle } from './components/FlightLayer';
 import { prefersReducedMotion, useDebouncedValue } from './components/hooks';
-import { formatEUR, lineTotal } from './components/numberFormat';
+import { formatEUR, lineTotal, rawNumber } from './components/numberFormat';
 import { parseExcel } from './utils/excelParser';
 import { matchProductsWithImages } from './utils/imageMatcher';
 import { generatePDF } from './utils/pdfGenerator';
@@ -156,7 +156,8 @@ export default function App() {
   }
 
   // Checked products in table order, with quantity/price overrides applied.
-  // (Unchanged: this is exactly what the PDF generator receives.)
+  // This is exactly what the PDF generator receives: numbers are passed raw
+  // ("1500", "5.3"), independent of the el-GR display format of the inputs.
   const selectedProducts = useMemo<MatchedProduct[]>(
     () =>
       products
@@ -167,8 +168,8 @@ export default function App() {
             ...p,
             row: {
               ...p.row,
-              quantity: sel.quantity ?? cleanValue(p.row.quantity),
-              price: sel.price ?? cleanValue(p.row.price),
+              quantity: rawNumber(sel.quantity, cleanValue(p.row.quantity)),
+              price: rawNumber(sel.price, cleanValue(p.row.price)),
             },
           };
         }),

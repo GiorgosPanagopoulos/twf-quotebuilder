@@ -270,6 +270,22 @@ const labelValue = (label: string, value: string, boldLabelText = false): Run[] 
   { text: value.trim() || '—' },
 ];
 
+// ── Number format (matches the TWF reference: "200 τεμ." / "5.30 €/τεμ") ────────
+// Values arrive as raw numbers in string form ("1500", "5.3"). Quantity prints as
+// plain digits (no thousands separator), price with a dot and 2 decimals.
+// Anything non-numeric (free text) is printed as given.
+const RAW_NUMBER = /^\d+(\.\d+)?$/;
+
+export function pdfQuantity(raw: string | undefined): string {
+  const s = (raw ?? '').trim();
+  return RAW_NUMBER.test(s) ? String(Number(s)) : s;
+}
+
+export function pdfPrice(raw: string | undefined): string {
+  const s = (raw ?? '').trim();
+  return RAW_NUMBER.test(s) ? Number(s).toFixed(2) : s;
+}
+
 // ── Product cell (measure + draw with one code path) ─────────────────────────
 
 interface ProductContent {
@@ -308,8 +324,8 @@ function productContent(p: MatchedProduct): ProductContent {
       // Only this line is bold (label and value).
       [{ text: `Δυνατότητα εκτύπωσης εξωφύλλου: ${r.coverPrintCapability.trim() || '—'}`, bold: true }],
     ],
-    qty: `${r.quantity || '—'} τεμ.`,
-    price: r.price ? `${r.price} €/τεμ` : '—',
+    qty: `${pdfQuantity(r.quantity) || '—'} τεμ.`,
+    price: r.price ? `${pdfPrice(r.price)} €/τεμ` : '—',
     packBullets: [
       plain('Κούτα Συσκευασίας: Χωρίς στοιχεία'),
       plain('Μεταφορά προϊόντων: Παραλαβή του πελάτη από την έδρα μας'),

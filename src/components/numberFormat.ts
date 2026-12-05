@@ -52,3 +52,14 @@ export function lineTotal(
   const p = price.override !== undefined ? parseLocaleNumber(price.override) : parseExcelNumber(price.excel);
   return q === null || p === null ? null : q * p;
 }
+
+/**
+ * Value handed to the PDF: the raw number as a plain string ("1500", "5.3"),
+ * whatever display format the input uses. A user override is parsed as el-GR,
+ * an Excel value as String(number). Non-numeric text is passed through as is.
+ */
+export function rawNumber(override: string | undefined, excel: string): string {
+  const src = override ?? excel;
+  const n = override !== undefined ? parseLocaleNumber(override) : parseExcelNumber(excel);
+  return n === null ? src.trim() : String(n);
+}
