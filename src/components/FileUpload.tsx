@@ -7,90 +7,95 @@ interface Props {
   excelFile: File | null;
 }
 
-export function FileUpload({ onImagesChange, onExcelChange, imageFiles, excelFile }: Props) {
-  const imgInputRef = useRef<HTMLInputElement>(null);
-  const xlsInputRef = useRef<HTMLInputElement>(null);
-  const [imgDrag, setImgDrag] = useState(false);
-  const [xlsDrag, setXlsDrag] = useState(false);
-
-  function handleImages(files: FileList | null) {
-    if (!files) return;
-    const arr = Array.from(files).filter((f) => f.type.startsWith('image/'));
-    onImagesChange(arr);
-  }
-
-  function handleExcel(files: FileList | null) {
-    if (!files || files.length === 0) return;
-    const f = files[0];
-    if (f.name.match(/\.(xlsx|xls)$/i)) {
-      onExcelChange(f);
-    }
-  }
-
+function DropZone({
+  label,
+  hint,
+  status,
+  accept,
+  multiple,
+  onFiles,
+  testId,
+}: {
+  label: string;
+  hint: string;
+  status: string | null;
+  accept: string;
+  multiple?: boolean;
+  onFiles: (files: FileList | null) => void;
+  testId: string;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [drag, setDrag] = useState(false);
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      {/* Image Drop Zone */}
-      <div
-        className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors ${
-          imgDrag ? 'border-navy bg-navy-lighter' : 'border-gray-300 bg-white hover:border-navy'
-        }`}
-        onClick={() => imgInputRef.current?.click()}
-        onDragOver={(e) => { e.preventDefault(); setImgDrag(true); }}
-        onDragLeave={() => setImgDrag(false)}
-        onDrop={(e) => {
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => inputRef.current?.click()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          setImgDrag(false);
-          handleImages(e.dataTransfer.files);
+          inputRef.current?.click();
+        }
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDrag(true);
+      }}
+      onDragLeave={() => setDrag(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDrag(false);
+        onFiles(e.dataTransfer.files);
+      }}
+      className={`flex cursor-pointer flex-col gap-1 rounded-card border border-dashed px-4 py-4 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+        drag ? 'border-accent bg-accent/10' : 'border-border bg-surface-2 hover:border-accent'
+      }`}
+    >
+      <span className="text-sm font-semibold text-text">{label}</span>
+      <span className="text-xs text-text-muted">{hint}</span>
+      {status && <span className="mt-1 truncate text-xs font-medium text-success">✓ {status}</span>}
+      <input
+        ref={inputRef}
+        data-testid={testId}
+        type="file"
+        multiple={multiple}
+        accept={accept}
+        className="hidden"
+        onChange={(e) => {
+          onFiles(e.target.files);
+          e.target.value = '';
         }}
-      >
-        <div className="text-4xl mb-2">🖼️</div>
-        <p className="font-semibold text-navy text-sm">Εικόνες Προϊόντων (JPEG/PNG)</p>
-        <p className="text-gray-400 text-xs mt-1">Drag & drop ή κλικ για επιλογή</p>
-        {imageFiles.length > 0 && (
-          <p className="mt-2 text-xs font-medium text-green-600">
-            ✓ {imageFiles.length} εικόνες επιλέχθηκαν
-          </p>
-        )}
-        <input
-          ref={imgInputRef}
-          type="file"
-          multiple
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => handleImages(e.target.files)}
-        />
-      </div>
+      />
+    </div>
+  );
+}
 
-      {/* Excel Drop Zone */}
-      <div
-        className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors ${
-          xlsDrag ? 'border-navy bg-navy-lighter' : 'border-gray-300 bg-white hover:border-navy'
-        }`}
-        onClick={() => xlsInputRef.current?.click()}
-        onDragOver={(e) => { e.preventDefault(); setXlsDrag(true); }}
-        onDragLeave={() => setXlsDrag(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setXlsDrag(false);
-          handleExcel(e.dataTransfer.files);
+export function FileUpload({ onImagesChange, onExcelChange, imageFiles, excelFile }: Props) {
+  return (
+    <div className="grid grid-cols-2 gap-4">
+      <DropZone
+        testId="images-input"
+        label="Εικόνες (JPEG)"
+        hint="<ΣΕΙΡΑ>.jpg και <ΣΕΙΡΑ>-inside.jpg · drag & drop ή κλικ"
+        status={imageFiles.length > 0 ? `${imageFiles.length} εικόνες` : null}
+        accept="image/*"
+        multiple
+        onFiles={(files) => {
+          if (!files) return;
+          onImagesChange(Array.from(files).filter((f) => f.type.startsWith('image/')));
         }}
-      >
-        <div className="text-4xl mb-2">📊</div>
-        <p className="font-semibold text-navy text-sm">Αρχείο Excel (.xlsx)</p>
-        <p className="text-gray-400 text-xs mt-1">Drag & drop ή κλικ για επιλογή</p>
-        {excelFile && (
-          <p className="mt-2 text-xs font-medium text-green-600">
-            ✓ {excelFile.name}
-          </p>
-        )}
-        <input
-          ref={xlsInputRef}
-          type="file"
-          accept=".xlsx,.xls"
-          className="hidden"
-          onChange={(e) => handleExcel(e.target.files)}
-        />
-      </div>
+      />
+      <DropZone
+        testId="excel-input"
+        label="Τιμοκατάλογος Excel"
+        hint=".xlsx · drag & drop ή κλικ"
+        status={excelFile ? excelFile.name : null}
+        accept=".xlsx,.xls"
+        onFiles={(files) => {
+          const f = files?.[0];
+          if (f && /\.(xlsx|xls)$/i.test(f.name)) onExcelChange(f);
+        }}
+      />
     </div>
   );
 }

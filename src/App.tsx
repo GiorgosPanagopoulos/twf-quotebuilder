@@ -1,15 +1,20 @@
 import { useState, useRef, useMemo, useEffect } from 'react';
-import twfLogo from './assets/twf-logo.png';
-import flexbookLogo from './assets/flexbook-logo.png';
+import { AppHeader } from './components/AppHeader';
+import { Section } from './components/Section';
 import { FileUpload } from './components/FileUpload';
 import { RecipientForm } from './components/RecipientForm';
+import { TermsForm } from './components/TermsForm';
 import { ExtraChargesForm } from './components/ExtraChargesForm';
-import { MatchSummary } from './components/MatchSummary';
-import { PreviewPanel } from './components/PreviewPanel';
-import { Butterfly } from './components/Butterfly';
+import { ProductCards, type ProductCardsHandle } from './components/ProductCards';
+import { PreviewPanel, type PreviewData } from './components/PreviewPanel';
+import { Toast, type ToastHandle } from './components/Toast';
+import { FlightLayer, type FlightHandle } from './components/FlightLayer';
+import { prefersReducedMotion, useDebouncedValue } from './components/hooks';
+import { formatEUR, lineTotal } from './components/numberFormat';
 import { parseExcel } from './utils/excelParser';
 import { matchProductsWithImages } from './utils/imageMatcher';
 import { generatePDF } from './utils/pdfGenerator';
+import { formatDate } from './utils/formatDate';
 import { cleanValue, hasValue } from './utils/validation';
 import type { ExtraCharge, MatchedProduct, ProductRow, ProductSelection, RecipientInfo } from './types';
 import './index.css';
@@ -44,6 +49,10 @@ function loadExtraCharges(): ExtraCharge[] {
   }
 }
 
+type SectionId = 'files' | 'recipient' | 'products' | 'terms' | 'charges';
+
+const PREVIEW_DEBOUNCE_MS = 300;
+
 export default function App() {
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [excelFile, setExcelFile] = useState<File | null>(null);
@@ -54,6 +63,19 @@ export default function App() {
   // Keyed by MatchedProduct.key, so choices survive re-uploading files.
   const [selections, setSelections] = useState<Record<string, ProductSelection>>({});
   const [extraCharges, setExtraCharges] = useState<ExtraCharge[]>(loadExtraCharges);
+  const [open, setOpen] = useState<Record<SectionId, boolean>>({
+    files: true,
+    recipient: true,
+    products: true,
+    terms: false,
+    charges: false,
+  });
+
+  const cardsRef = useRef<ProductCardsHandle>(null);
+  const toastRef = useRef<ToastHandle>(null);
+  const flightRef = useRef<FlightHandle>(null);
+  const exportBtnRef = useRef<HTMLButtonElement>(null);
+  const headerButterflyRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     if (extraCharges.length === 0) localStorage.removeItem(EXTRA_CHARGES_KEY);
@@ -62,14 +84,17 @@ export default function App() {
 
   const excelRowsRef = useRef<ProductRow[]>([]);
 
-  const [recipient, setRecipient] = useState<RecipientInfo>({
+  // Lazy initialiser: the quote counter is bumped once, not on every render.
+  const [recipient, setRecipient] = useState<RecipientInfo>(() => ({
     company: '',
     contact: '',
     quoteNumber: nextQuoteNumber(),
     date: todayISO(),
     deliveryDeadline: '',
     assignmentDeadline: '',
-  });
+  }));
+
+  const toggle = (id: SectionId) => setOpen((o) => ({ ...o, [id]: !o[id] }));
 
   async function processFiles(images: File[], excelRows: ProductRow[]) {
     setLoading(true);
@@ -77,6 +102,10 @@ export default function App() {
     try {
       const matched = await matchProductsWithImages(excelRows, images);
       setProducts(matched);
+      // Collapse «Αρχεία» once both files are in, and move on to the products.
+      if (excelRows.length > 0 && images.length > 0) {
+        setOpen((o) => ({ ...o, files: false, products: true }));
+      }
     } catch (e) {
       setError((e as Error).message);
       setProducts([]);
@@ -127,6 +156,7 @@ export default function App() {
   }
 
   // Checked products in table order, with quantity/price overrides applied.
+  // (Unchanged: this is exactly what the PDF generator receives.)
   const selectedProducts = useMemo<MatchedProduct[]>(
     () =>
       products
@@ -145,148 +175,215 @@ export default function App() {
     [products, selections]
   );
 
+  const grandTotal = useMemo(() => {
+    let sum = 0;
+    for (const p of products) {
+      const sel = selections[p.key];
+      if (!p.excelMatched || !sel?.selected) continue;
+      const t = lineTotal(
+        { override: sel.quantity, excel: cleanValue(p.row.quantity) },
+        { override: sel.price, excel: cleanValue(p.row.price) }
+      );
+      if (t !== null) sum += t;
+    }
+    return sum;
+  }, [products, selections]);
+
+  const hasSelection = selectedProducts.length > 0;
+  const invalidProducts = selectedProducts.filter((p) => !hasValue(p.row.quantity) || !hasValue(p.row.price));
+
+  // Live preview input, debounced. The memoised preview only re-renders when this changes.
+  const previewInput = useMemo<PreviewData>(
+    () => ({ products: selectedProducts, recipient, extraCharges }),
+    [selectedProducts, recipient, extraCharges]
+  );
+  const previewData = useDebouncedValue(previewInput, PREVIEW_DEBOUNCE_MS);
+
+  async function celebrate() {
+    const btn = exportBtnRef.current;
+    const target = headerButterflyRef.current;
+    if (!prefersReducedMotion() && btn && target && flightRef.current) {
+      await flightRef.current.fly(btn.getBoundingClientRect(), target.getBoundingClientRect());
+      target.animate(
+        [{ transform: 'scale(1)' }, { transform: 'scale(1.45)' }, { transform: 'scale(1)' }],
+        { duration: 450, easing: 'ease-out' }
+      );
+    }
+    toastRef.current?.show('Η προσφορά εξήχθη', 'success');
+  }
+
   async function handleExport() {
-    if (!canExport) return;
+    if (exporting) return;
+
+    if (!hasSelection) {
+      const loaded = products.some((p) => p.excelMatched);
+      setOpen((o) => (loaded ? { ...o, products: true } : { ...o, files: true }));
+      toastRef.current?.show(
+        loaded ? 'Επιλέξτε τουλάχιστον ένα προϊόν.' : 'Φορτώστε πρώτα το Excel και τις εικόνες.',
+        'error'
+      );
+      return;
+    }
+
+    const firstInvalid = invalidProducts[0];
+    if (firstInvalid) {
+      setOpen((o) => ({ ...o, products: true }));
+      cardsRef.current?.reveal(firstInvalid.key);
+      toastRef.current?.show('Συμπληρώστε ποσότητα και τιμή στα επιλεγμένα προϊόντα.', 'error');
+      return;
+    }
+
     setExporting(true);
+    let ok = false;
     try {
       await generatePDF(selectedProducts, recipient, extraCharges);
+      ok = true;
     } catch (e) {
       setError((e as Error).message);
+      toastRef.current?.show('Η εξαγωγή απέτυχε.', 'error');
     } finally {
       setExporting(false);
     }
+    if (ok) await celebrate();
   }
 
-  const hasSelection = selectedProducts.length > 0;
-  const incompleteCount = selectedProducts.filter(
-    (p) => !hasValue(p.row.quantity) || !hasValue(p.row.price)
-  ).length;
-  const canExport = hasSelection && incompleteCount === 0;
+  const excelRowCount = products.filter((p) => p.excelMatched).length;
+  const cardCount = products.filter((p) => p.excelMatched && p.imageMatched).length;
+  const orphanImages = products.filter((p) => !p.excelMatched).length;
+  const filledCharges = extraCharges.filter((c) => c.description.trim() || c.amount.trim()).length;
+
+  const filesSummary = loading
+    ? 'Επεξεργασία…'
+    : excelFile || imageFiles.length > 0
+      ? `${excelRowCount} σειρές, ${imageFiles.length} εικόνες`
+      : 'Δεν έχουν φορτωθεί αρχεία';
 
   return (
-    <div className="min-h-screen bg-[#f5f6fa]">
-      <header className="bg-white border-b border-[#1a2744] px-6 py-3 shadow-sm">
-        <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <img src={twfLogo} alt="The Writing Fields" className="h-10 w-auto" />
-            <div className="flex items-center gap-2 border-l border-[#1a2744]/20 pl-4">
-              <Butterfly size={30} />
-              <p className="text-[#1a2744] text-xs font-medium tracking-wide m-0">
-                QuoteBuilder - Πρόταση Συνεργασίας
+    <div className="flex min-h-screen min-w-0 flex-col min-[1100px]:h-screen">
+      <AppHeader
+        quoteNumber={recipient.quoteNumber}
+        onQuoteNumberChange={(v) => setRecipient((r) => ({ ...r, quoteNumber: v }))}
+        butterflyRef={headerButterflyRef}
+      />
+
+      <main className="flex-1 min-[1100px]:grid min-[1100px]:min-h-0 min-[1100px]:grid-cols-[55fr_45fr]">
+        {/* Left: form */}
+        <div className="space-y-4 p-6 min-[1100px]:overflow-y-auto">
+          {error && (
+            <div role="alert" className="rounded-card border border-danger/60 bg-danger/10 px-4 py-3 text-sm text-text">
+              <strong className="text-danger">Σφάλμα:</strong> {error}
+            </div>
+          )}
+
+          <Section id="files" index={1} title="Αρχεία" open={open.files} onToggle={() => toggle('files')} summary={filesSummary}>
+            <FileUpload
+              onImagesChange={handleImagesChange}
+              onExcelChange={handleExcelChange}
+              imageFiles={imageFiles}
+              excelFile={excelFile}
+            />
+            {orphanImages > 0 && (
+              <p className="mt-3 mb-0 text-xs text-text-muted">
+                {orphanImages} {orphanImages === 1 ? 'εικόνα δεν αντιστοιχεί' : 'εικόνες δεν αντιστοιχούν'} σε σειρά του Excel.
               </p>
-            </div>
-          </div>
-          <img src={flexbookLogo} alt="Flexbook" className="h-10 w-auto" />
-        </div>
-      </header>
+            )}
+          </Section>
 
-      <main className="max-w-5xl mx-auto px-4 py-8 space-y-6">
-        {/* Step 1: Files */}
-        <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#1a2744] text-white text-xs font-bold shrink-0">1</span>
-            <h2 className="text-[#1a2744] font-bold text-lg m-0">Φόρτωση Αρχείων</h2>
-          </div>
-          <p className="text-gray-400 text-xs mb-4 ml-8">
-            Επιλέξτε εικόνες προϊόντων και το αρχείο Excel τιμοκαταλόγου.
-          </p>
-          <FileUpload
-            onImagesChange={handleImagesChange}
-            onExcelChange={handleExcelChange}
-            imageFiles={imageFiles}
-            excelFile={excelFile}
-          />
-        </section>
+          <Section
+            id="recipient"
+            index={2}
+            title="Παραλήπτης"
+            open={open.recipient}
+            onToggle={() => toggle('recipient')}
+            summary={recipient.company || undefined}
+          >
+            <RecipientForm info={recipient} onChange={setRecipient} />
+          </Section>
 
-        {loading && (
-          <div className="text-center text-[#1a2744] font-medium py-4">
-            Επεξεργασία αρχείων...
-          </div>
-        )}
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm">
-            <strong>Σφάλμα:</strong> {error}
-          </div>
-        )}
-
-        {/* Step 2: Match Summary */}
-        {products.length > 0 && (
-          <section>
-            <div className="flex items-center gap-2 mb-3">
-              <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#1a2744] text-white text-xs font-bold shrink-0">2</span>
-              <h2 className="text-[#1a2744] font-bold text-lg m-0">Αντιστοίχιση</h2>
-            </div>
-            <MatchSummary
+          <Section
+            id="products"
+            index={3}
+            title="Προϊόντα"
+            open={open.products}
+            onToggle={() => toggle('products')}
+            badge={selectedProducts.length}
+            summary={excelRowCount > 0 ? `${cardCount} με εικόνα` : undefined}
+          >
+            <ProductCards
+              ref={cardsRef}
               products={products}
               selections={selections}
               onSelectionChange={updateSelection}
               onSelectMany={selectMany}
             />
-          </section>
-        )}
+          </Section>
 
-        {/* Step 3: Recipient Form */}
-        <section>
-          <div className="flex items-center gap-2 mb-3">
-            <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#1a2744] text-white text-xs font-bold shrink-0">3</span>
-            <h2 className="text-[#1a2744] font-bold text-lg m-0">Στοιχεία Πρότασης</h2>
-          </div>
-          <RecipientForm info={recipient} onChange={setRecipient} />
-          <div className="mt-4">
-            <ExtraChargesForm charges={extraCharges} onChange={setExtraCharges} />
-          </div>
-        </section>
-
-        {/* Step 4: Preview */}
-        <section>
-          <div className="flex items-center gap-2 mb-3">
-            <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#1a2744] text-white text-xs font-bold shrink-0">4</span>
-            <h2 className="text-[#1a2744] font-bold text-lg m-0">Προεπισκόπηση</h2>
-          </div>
-          {hasSelection ? (
-            <PreviewPanel products={selectedProducts} recipient={recipient} />
-          ) : (
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-10 flex flex-col items-center gap-4 text-center">
-              <Butterfly size={110} />
-              <p className="text-[#1a2744] font-semibold m-0">Δεν έχουν επιλεγεί προϊόντα</p>
-              <p className="text-gray-400 text-sm m-0">
-                {products.length > 0
-                  ? 'Τσεκάρετε προϊόντα στον πίνακα αντιστοίχισης για να εμφανιστεί η προεπισκόπηση.'
-                  : 'Φορτώστε εικόνες και Excel για να ξεκινήσετε.'}
-              </p>
-            </div>
-          )}
-        </section>
-
-        {/* Export */}
-        <div className="flex items-center justify-end gap-4 pb-8">
-          <div className="text-right text-sm font-medium">
-            <div className={hasSelection ? 'text-[#1a2744]' : 'text-gray-400'}>
-              {hasSelection
-                ? `${selectedProducts.length} ${selectedProducts.length === 1 ? 'επιλεγμένο προϊόν' : 'επιλεγμένα προϊόντα'}`
-                : 'Δεν έχουν επιλεγεί προϊόντα'}
-            </div>
-            {incompleteCount > 0 && (
-              <div className="text-red-600 text-xs">
-                {incompleteCount === 1
-                  ? '1 προϊόν χωρίς ποσότητα ή τιμή'
-                  : `${incompleteCount} προϊόντα χωρίς ποσότητα ή τιμή`}
-              </div>
-            )}
-          </div>
-          <button
-            onClick={handleExport}
-            disabled={!canExport || exporting}
-            className={`flex items-center gap-2 px-8 py-3 rounded-xl font-bold text-sm transition-all shadow-md ${
-              canExport && !exporting
-                ? 'bg-[#1a2744] hover:bg-[#253563] text-white cursor-pointer hover:shadow-lg'
-                : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-            }`}
+          <Section
+            id="terms"
+            index={4}
+            title="Όροι"
+            open={open.terms}
+            onToggle={() => toggle('terms')}
+            summary={recipient.deliveryDeadline ? `Παράδοση ${formatDate(recipient.deliveryDeadline)}` : undefined}
           >
-            {exporting ? 'Εξαγωγή...' : 'Εξαγωγή Πρότασης (PDF)'}
+            <TermsForm info={recipient} onChange={setRecipient} />
+          </Section>
+
+          <Section
+            id="charges"
+            index={5}
+            title="Extra χρεώσεις"
+            open={open.charges}
+            onToggle={() => toggle('charges')}
+            badge={filledCharges}
+          >
+            <ExtraChargesForm charges={extraCharges} onChange={setExtraCharges} />
+          </Section>
+        </div>
+
+        {/* Right: live A4 preview */}
+        <aside
+          aria-label="Προεπισκόπηση"
+          className="border-t border-border p-6 min-[1100px]:overflow-y-auto min-[1100px]:border-t-0 min-[1100px]:border-l"
+        >
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="m-0 text-sm font-semibold text-text">Προεπισκόπηση A4</h2>
+            <span className="text-xs text-text-muted">Ενημερώνεται αυτόματα</span>
+          </div>
+          <PreviewPanel data={previewData} loaded={excelRowCount > 0} />
+        </aside>
+      </main>
+
+      <footer className="sticky bottom-0 z-40 shrink-0 border-t border-border bg-surface">
+        <div className="flex h-16 items-center gap-6 px-6">
+          <div className="flex flex-col">
+            <span className="text-xs text-text-muted">Σύνολο προ ΦΠΑ</span>
+            <span data-testid="grand-total" className="tabular text-xl font-semibold text-accent-2">
+              {formatEUR(grandTotal)}
+            </span>
+          </div>
+          <span className="tabular text-sm text-text-muted">
+            {selectedProducts.length} {selectedProducts.length === 1 ? 'επιλεγμένο' : 'επιλεγμένα'}
+          </span>
+          {invalidProducts.length > 0 && (
+            <span className="text-sm text-danger">
+              {invalidProducts.length} χωρίς ποσότητα ή τιμή
+            </span>
+          )}
+          <button
+            ref={exportBtnRef}
+            type="button"
+            onClick={handleExport}
+            aria-busy={exporting}
+            className="btn-primary ml-auto cursor-pointer rounded-control px-6 py-2.5 text-sm font-semibold text-bg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          >
+            {exporting ? 'Εξαγωγή…' : 'Εξαγωγή PDF'}
           </button>
         </div>
-      </main>
+      </footer>
+
+      <Toast ref={toastRef} />
+      <FlightLayer ref={flightRef} />
     </div>
   );
 }

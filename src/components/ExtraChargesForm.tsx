@@ -1,12 +1,11 @@
 import type { ExtraCharge } from '../types';
+import { inputCls } from './Field';
 
 interface Props {
   charges: ExtraCharge[];
   onChange: (charges: ExtraCharge[]) => void;
 }
 
-const inputCls =
-  'border border-gray-200 rounded-lg px-3 py-2 text-sm text-navy focus:outline-none focus:ring-2 focus:ring-navy bg-white w-full';
 
 function newCharge(): ExtraCharge {
   return { id: crypto.randomUUID(), description: '', amount: '', quantity: '', unit: '' };
@@ -18,18 +17,14 @@ export function ExtraChargesForm({ charges, onChange }: Props) {
   }
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-      <div className="flex items-center justify-between gap-4 mb-1">
-        <h2 className="text-navy font-bold text-lg m-0">Επιπλέον χρεώσεις</h2>
-        <span className="text-xs text-gray-400">Προαιρετικό</span>
-      </div>
-      <p className="text-gray-400 text-xs mb-4">
+    <div>
+      <p className="m-0 mb-4 text-xs text-text-muted">
         Εμφανίζονται στο PDF μετά τον πίνακα προϊόντων. Αποθηκεύονται αυτόματα σε αυτόν τον browser.
       </p>
 
       {charges.length > 0 && (
-        <div className="space-y-2 mb-4">
-          <div className="hidden sm:grid grid-cols-[1fr_7rem_7rem_9rem_2.5rem] gap-2 text-xs font-semibold text-navy uppercase tracking-wide">
+        <div className="mb-4 space-y-2">
+          <div className="grid grid-cols-[1fr_6.5rem_6.5rem_8rem_2.25rem] gap-2 text-xs font-medium text-text-muted">
             <span>Περιγραφή</span>
             <span>Ποσό €</span>
             <span>Ποσότητα</span>
@@ -37,7 +32,7 @@ export function ExtraChargesForm({ charges, onChange }: Props) {
             <span />
           </div>
           {charges.map((c) => (
-            <div key={c.id} className="grid grid-cols-1 sm:grid-cols-[1fr_7rem_7rem_9rem_2.5rem] gap-2 items-center">
+            <div key={c.id} className="grid grid-cols-[1fr_6.5rem_6.5rem_8rem_2.25rem] items-center gap-2">
               <input
                 aria-label="Περιγραφή χρέωσης"
                 value={c.description}
@@ -51,15 +46,15 @@ export function ExtraChargesForm({ charges, onChange }: Props) {
                 value={c.amount}
                 onChange={(e) => update(c.id, { amount: e.target.value })}
                 placeholder="0,00"
-                className={`${inputCls} text-right`}
+                className={`${inputCls} tabular text-right`}
               />
               <input
                 aria-label="Ποσότητα (προαιρετικό)"
                 inputMode="numeric"
                 value={c.quantity}
                 onChange={(e) => update(c.id, { quantity: e.target.value })}
-                placeholder="Προαιρετικό"
-                className={`${inputCls} text-right`}
+                placeholder="Προαιρ."
+                className={`${inputCls} tabular text-right`}
               />
               <input
                 aria-label="Μονάδα"
@@ -73,7 +68,7 @@ export function ExtraChargesForm({ charges, onChange }: Props) {
                 onClick={() => onChange(charges.filter((x) => x.id !== c.id))}
                 aria-label="Διαγραφή γραμμής"
                 title="Διαγραφή γραμμής"
-                className="h-9 w-9 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                className="h-9 w-9 cursor-pointer rounded-control text-text-muted hover:bg-danger/10 hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 ✕
               </button>
@@ -86,7 +81,7 @@ export function ExtraChargesForm({ charges, onChange }: Props) {
         <button
           type="button"
           onClick={() => onChange([...charges, newCharge()])}
-          className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#1a2744] hover:bg-[#253563] text-white cursor-pointer"
+          className="cursor-pointer rounded-control border border-accent px-4 py-2 text-sm font-semibold text-accent hover:bg-accent/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           + Προσθήκη χρέωσης
         </button>
@@ -94,7 +89,7 @@ export function ExtraChargesForm({ charges, onChange }: Props) {
           type="button"
           onClick={() => onChange([])}
           disabled={charges.length === 0}
-          className="px-4 py-2 text-xs font-semibold rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+          className="cursor-pointer rounded-control border border-border px-4 py-2 text-sm font-semibold text-text-muted hover:bg-surface-2 disabled:pointer-events-none disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           Καθαρισμός
         </button>
