@@ -8,28 +8,50 @@ const qtyFmt = new Intl.NumberFormat('el-GR', { maximumFractionDigits: 2 });
 const priceFmt = new Intl.NumberFormat('el-GR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const eurFmt = new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR' });
 
+const DIGITS = /^\d+$/;
+/** "1.500", "12.345.678": groups of exactly three digits after the first. */
+const DOT_THOUSANDS = /^[1-9]\d{0,2}(\.\d{3})+$/;
+
 /**
- * Parses user input that may use a comma or a dot as the decimal separator.
- *   "7,85" → 7.85   "7.85" → 7.85   "1.500" → 1500   "1.234,50" → 1234.5
- * A dot followed by groups of exactly three digits is read as a thousands
- * separator (el-GR style). Returns null for non-numeric text.
+ * Parses a typed number (el-GR input). The rules keep a dot unambiguous:
+ *   - A comma is always the decimal separator: "5,30" → 5.3.
+ *   - Dots followed by groups of exactly 3 digits are thousands separators:
+ *     "1.500" → 1500, "12.345.678" → 12345678.
+ *   - Any other single dot is a decimal separator: "5.3", "5.30", "0.5".
+ *   - With both separators, the last one is the decimal separator and the other
+ *     must group thousands: "1.500,50" → 1500.5, "1,500.50" → 1500.5.
+ * Returns null for anything else (free text, "1,2,3", "1.50.0").
  */
 export function parseLocaleNumber(raw: string | undefined): number | null {
-  let s = (raw ?? '').trim().replace(/[\s\u00a0€]/g, '');
+  const s = (raw ?? '').trim().replace(/[\s\u00a0€]/g, '');
   if (!s) return null;
-  const lastComma = s.lastIndexOf(',');
-  const lastDot = s.lastIndexOf('.');
-  if (lastComma >= 0 && lastDot >= 0) {
-    const dec = lastComma > lastDot ? ',' : '.';
-    const thousands = dec === ',' ? '.' : ',';
-    s = s.split(thousands).join('').replace(dec, '.');
-  } else if (lastComma >= 0) {
-    s = /^\d{1,3}(,\d{3}){2,}$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.');
-  } else if (lastDot >= 0 && /^\d{1,3}(\.\d{3})+$/.test(s)) {
-    s = s.replace(/\./g, '');
+  const comma = s.lastIndexOf(',');
+  const dot = s.lastIndexOf('.');
+
+  let int = s;
+  let frac = '';
+  if (comma >= 0 && dot >= 0) {
+    const dec = comma > dot ? ',' : '.';
+    const group = dec === ',' ? '.' : ',';
+    [int, frac] = splitDecimal(s, dec) ?? ['', ''];
+    const grouped = new RegExp(`^[1-9]\\d{0,2}(\\${group}\\d{3})+$`);
+    if (!grouped.test(int)) return null;
+    int = int.split(group).join('');
+  } else if (comma >= 0) {
+    [int, frac] = splitDecimal(s, ',') ?? ['', ''];
+  } else if (dot >= 0) {
+    if (DOT_THOUSANDS.test(s)) int = s.replace(/\./g, '');
+    else [int, frac] = splitDecimal(s, '.') ?? ['', ''];
   }
-  if (!/^\d+(\.\d+)?$/.test(s)) return null;
-  return Number(s);
+  if (!DIGITS.test(int) || (frac !== '' && !DIGITS.test(frac))) return null;
+  return Number(frac ? `${int}.${frac}` : int);
+}
+
+/** Splits on a single decimal separator; null when it is repeated or has no digits after it. */
+function splitDecimal(s: string, sep: string): [string, string] | null {
+  const parts = s.split(sep);
+  if (parts.length !== 2 || parts[1] === '') return null;
+  return [parts[0], parts[1]];
 }
 
 /** Excel cells arrive as String(number), so the dot is always decimal there. */
