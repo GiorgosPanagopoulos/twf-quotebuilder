@@ -1,4 +1,5 @@
 import type { MatchedProduct, RecipientInfo } from '../types';
+import { formatDate } from '../utils/formatDate';
 
 interface Props {
   products: MatchedProduct[];
@@ -18,7 +19,7 @@ export function PreviewPanel({ products, recipient }: Props) {
         <div className="flex justify-between items-start mb-2">
           <span className="font-bold text-navy text-base">The Writing Fields</span>
           <div className="text-right text-xs text-gray-600">
-            <div>Αθήνα, {recipient.date || '—'}</div>
+            <div>Αθήνα, {formatDate(recipient.date) || '—'}</div>
             <div>Αριθ. Προσφ.: {recipient.quoteNumber || '—'}</div>
           </div>
         </div>
@@ -49,6 +50,15 @@ export function PreviewPanel({ products, recipient }: Props) {
                 <div className="text-2xl text-gray-300">📷</div>
               )}
             </div>
+            {p.insideImageDataUrl && (
+              <div className="shrink-0 w-24 h-24 flex items-center justify-center bg-gray-50 rounded-lg border border-gray-100 overflow-hidden">
+                <img
+                  src={p.insideImageDataUrl}
+                  alt={`${p.row.series} (εσωτερικό)`}
+                  className="object-contain w-full h-full"
+                />
+              </div>
+            )}
 
             {/* Info */}
             <div className="flex-1 min-w-0">
@@ -75,9 +85,9 @@ export function PreviewPanel({ products, recipient }: Props) {
                     Τιμή: {p.row.price} €/τεμ
                   </span>
                 )}
-                {recipient.quantity && (
+                {p.row.quantity && (
                   <span className="text-gray-500">
-                    Ποσ.: {recipient.quantity} τεμ.
+                    Ποσ.: {p.row.quantity} τεμ.
                   </span>
                 )}
               </div>

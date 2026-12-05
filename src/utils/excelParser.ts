@@ -7,6 +7,10 @@ const HEADER_MAP: Record<string, keyof ProductRow> = {
   'ΒΙΒΛΙΟΔΕΣΙΑ': 'binding',
   'ΤΥΠΟΣ ΕΣΩΤΕΡΙΚΟΥ': 'interiorType',
   'ΤΕΧΝΙΚΑ ΧΑΡΑΚΤΗΡΙΣΤΙΚΑ': 'technicalSpecs',
+  'ΛΑΣΤΙΧΟ': 'elastic',
+  'ΣΕΛΙΔΟΔΕΙΚΤΗΣ': 'bookmark',
+  'ΕΙΔΟΣ ΕΚΤΥΠΩΣΗΣ ΕΞΩΦΥΛΛΟΥ': 'coverPrintType',
+  'ΔΥΝΑΤΟΤΗΤΑ ΕΚΤΥΠΩΣΗΣ ΕΞΩΦΥΛΛΟΥ': 'coverPrintCapability',
   'ΤΙΜΗ': 'price',
   'ΠΟΣΟΤΗΤΑ': 'quantity',
 };
@@ -72,6 +76,10 @@ export function parseExcel(file: File): Promise<ProductRow[]> {
               binding: '',
               interiorType: '',
               technicalSpecs: '',
+              elastic: '',
+              bookmark: '',
+              coverPrintType: '',
+              coverPrintCapability: '',
               price: '',
             };
             for (const [rawHeader, field] of Object.entries(headerMapping)) {

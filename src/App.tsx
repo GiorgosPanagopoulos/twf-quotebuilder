@@ -1,13 +1,16 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useMemo, useEffect } from 'react';
 import twfLogo from './assets/twf-logo.png';
+import flexbookLogo from './assets/flexbook-logo.png';
 import { FileUpload } from './components/FileUpload';
 import { RecipientForm } from './components/RecipientForm';
+import { ExtraChargesForm } from './components/ExtraChargesForm';
 import { MatchSummary } from './components/MatchSummary';
 import { PreviewPanel } from './components/PreviewPanel';
 import { parseExcel } from './utils/excelParser';
 import { matchProductsWithImages } from './utils/imageMatcher';
 import { generatePDF } from './utils/pdfGenerator';
-import type { MatchedProduct, ProductRow, RecipientInfo } from './types';
+import { cleanValue, hasValue } from './utils/validation';
+import type { ExtraCharge, MatchedProduct, ProductRow, ProductSelection, RecipientInfo } from './types';
 import './index.css';
 
 function todayISO() {
@@ -20,6 +23,26 @@ function nextQuoteNumber() {
   return String(n).padStart(4, '0');
 }
 
+const EXTRA_CHARGES_KEY = 'twf_extra_charges';
+
+function loadExtraCharges(): ExtraCharge[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(EXTRA_CHARGES_KEY) || '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((c): c is Record<string, unknown> => !!c && typeof c === 'object')
+      .map((c) => ({
+        id: typeof c.id === 'string' ? c.id : crypto.randomUUID(),
+        description: String(c.description ?? ''),
+        amount: String(c.amount ?? ''),
+        quantity: String(c.quantity ?? ''),
+        unit: String(c.unit ?? ''),
+      }));
+  } catch {
+    return [];
+  }
+}
+
 export default function App() {
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [excelFile, setExcelFile] = useState<File | null>(null);
@@ -27,6 +50,14 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
+  // Keyed by MatchedProduct.key, so choices survive re-uploading files.
+  const [selections, setSelections] = useState<Record<string, ProductSelection>>({});
+  const [extraCharges, setExtraCharges] = useState<ExtraCharge[]>(loadExtraCharges);
+
+  useEffect(() => {
+    if (extraCharges.length === 0) localStorage.removeItem(EXTRA_CHARGES_KEY);
+    else localStorage.setItem(EXTRA_CHARGES_KEY, JSON.stringify(extraCharges));
+  }, [extraCharges]);
 
   const excelRowsRef = useRef<ProductRow[]>([]);
 
@@ -35,7 +66,6 @@ export default function App() {
     contact: '',
     quoteNumber: nextQuoteNumber(),
     date: todayISO(),
-    quantity: '',
     deliveryDeadline: '',
     assignmentDeadline: '',
   });
@@ -80,10 +110,45 @@ export default function App() {
     }
   }
 
+  function updateSelection(key: string, patch: Partial<ProductSelection>) {
+    setSelections((prev) => ({
+      ...prev,
+      [key]: { ...(prev[key] ?? { selected: false }), ...patch },
+    }));
+  }
+
+  function selectMany(keys: string[], selected: boolean) {
+    setSelections((prev) => {
+      const next = { ...prev };
+      for (const k of keys) next[k] = { ...(next[k] ?? { selected: false }), selected };
+      return next;
+    });
+  }
+
+  // Checked products in table order, with quantity/price overrides applied.
+  const selectedProducts = useMemo<MatchedProduct[]>(
+    () =>
+      products
+        .filter((p) => p.excelMatched && selections[p.key]?.selected)
+        .map((p) => {
+          const sel = selections[p.key];
+          return {
+            ...p,
+            row: {
+              ...p.row,
+              quantity: sel.quantity ?? cleanValue(p.row.quantity),
+              price: sel.price ?? cleanValue(p.row.price),
+            },
+          };
+        }),
+    [products, selections]
+  );
+
   async function handleExport() {
+    if (!canExport) return;
     setExporting(true);
     try {
-      await generatePDF(products, recipient);
+      await generatePDF(selectedProducts, recipient, extraCharges);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -91,16 +156,23 @@ export default function App() {
     }
   }
 
-  const canExport = products.filter((p) => p.excelMatched).length > 0;
+  const hasSelection = selectedProducts.length > 0;
+  const incompleteCount = selectedProducts.filter(
+    (p) => !hasValue(p.row.quantity) || !hasValue(p.row.price)
+  ).length;
+  const canExport = hasSelection && incompleteCount === 0;
 
   return (
     <div className="min-h-screen bg-[#f5f6fa]">
-      <header className="bg-[#1a2744] text-white px-6 py-3 shadow-lg">
-        <div className="max-w-5xl mx-auto flex items-center gap-4">
-          <img src={twfLogo} alt="The Writing Fields" className="h-10 w-auto" />
-          <p className="text-[#a8b8d8] text-xs font-medium tracking-wide m-0 border-l border-[#2d3f6b] pl-4">
-            QuoteBuilder — Πρόταση Συνεργασίας
-          </p>
+      <header className="bg-white border-b border-[#1a2744] px-6 py-3 shadow-sm">
+        <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <img src={twfLogo} alt="The Writing Fields" className="h-10 w-auto" />
+            <p className="text-[#1a2744] text-xs font-medium tracking-wide m-0 border-l border-[#1a2744]/20 pl-4">
+              QuoteBuilder - Πρόταση Συνεργασίας
+            </p>
+          </div>
+          <img src={flexbookLogo} alt="Flexbook" className="h-10 w-auto" />
         </div>
       </header>
 
@@ -140,7 +212,12 @@ export default function App() {
               <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#1a2744] text-white text-xs font-bold shrink-0">2</span>
               <h2 className="text-[#1a2744] font-bold text-lg m-0">Αντιστοίχιση</h2>
             </div>
-            <MatchSummary products={products} />
+            <MatchSummary
+              products={products}
+              selections={selections}
+              onSelectionChange={updateSelection}
+              onSelectMany={selectMany}
+            />
           </section>
         )}
 
@@ -151,21 +228,38 @@ export default function App() {
             <h2 className="text-[#1a2744] font-bold text-lg m-0">Στοιχεία Πρότασης</h2>
           </div>
           <RecipientForm info={recipient} onChange={setRecipient} />
+          <div className="mt-4">
+            <ExtraChargesForm charges={extraCharges} onChange={setExtraCharges} />
+          </div>
         </section>
 
         {/* Step 4: Preview */}
-        {canExport && (
+        {hasSelection && (
           <section>
             <div className="flex items-center gap-2 mb-3">
               <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#1a2744] text-white text-xs font-bold shrink-0">4</span>
               <h2 className="text-[#1a2744] font-bold text-lg m-0">Προεπισκόπηση</h2>
             </div>
-            <PreviewPanel products={products} recipient={recipient} />
+            <PreviewPanel products={selectedProducts} recipient={recipient} />
           </section>
         )}
 
         {/* Export */}
-        <div className="flex justify-end pb-8">
+        <div className="flex items-center justify-end gap-4 pb-8">
+          <div className="text-right text-sm font-medium">
+            <div className={hasSelection ? 'text-[#1a2744]' : 'text-gray-400'}>
+              {hasSelection
+                ? `${selectedProducts.length} ${selectedProducts.length === 1 ? 'επιλεγμένο προϊόν' : 'επιλεγμένα προϊόντα'}`
+                : 'Δεν έχουν επιλεγεί προϊόντα'}
+            </div>
+            {incompleteCount > 0 && (
+              <div className="text-red-600 text-xs">
+                {incompleteCount === 1
+                  ? '1 προϊόν χωρίς ποσότητα ή τιμή'
+                  : `${incompleteCount} προϊόντα χωρίς ποσότητα ή τιμή`}
+              </div>
+            )}
+          </div>
           <button
             onClick={handleExport}
             disabled={!canExport || exporting}

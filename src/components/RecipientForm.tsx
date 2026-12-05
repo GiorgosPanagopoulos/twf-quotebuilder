@@ -66,12 +66,6 @@ export function RecipientForm({ info, onChange }: Props) {
           onChange={(v) => set('date', v)}
         />
         <Field
-          label="Επιθυμητή ποσότητα (τεμ.)"
-          value={info.quantity}
-          onChange={(v) => set('quantity', v)}
-          placeholder="π.χ. 500"
-        />
-        <Field
           label="Δεσμευτική ημ/νία παράδοσης"
           type="date"
           value={info.deliveryDeadline}
